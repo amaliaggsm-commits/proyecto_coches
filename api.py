@@ -6,24 +6,17 @@ from fastapi import FastAPI, HTTPException, Path, Query
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-# ---------------------------------------------------------------------------
-# 1. DATOS Y MODELO
-# ---------------------------------------------------------------------------
+
 coches = pd.read_csv("data/coches.csv")
 modelo = joblib.load("modelo.pkl")
 
-# Más adelante: aquí se podrá conectar la base de datos SQLite
-# y añadir la conversión de libras a euros.
 
 
-# ---------------------------------------------------------------------------
-# 2. OPCIONES FIJAS (salen como DESPLEGABLES en /docs)
-# ---------------------------------------------------------------------------
 class Marca(str, Enum):
     audi = "audi"
     bmw = "bmw"
     ford = "ford"
-    hyundai = "hyundi"   # en el dataset viene escrito "hyundi"
+    hyundai = "hyundi"   
     mercedes = "merc"
     skoda = "skoda"
     toyota = "toyota"
@@ -43,9 +36,7 @@ class Combustible(str, Enum):
     hibrido = "Hybrid"
 
 
-# ---------------------------------------------------------------------------
-# 3. TEXTO DE PORTADA (se ve arriba del todo en /docs)
-# ---------------------------------------------------------------------------
+
 DESCRIPCION = """
 ## 🚗 ¿Cuánto vale un coche de segunda mano?
 
@@ -257,4 +248,4 @@ def predecir(
             "transmision": transmission.value, "combustible": fuelType.value,
             "millas": mileage, "motor_litros": engineSize,
         },
-    }
+    } 
