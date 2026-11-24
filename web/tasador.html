@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tasador de coches | Tasar mi coche</title>
+  <link rel="stylesheet" href="/web/estilos.css">
+</head>
+<body>
+
+  <header class="cabecera">
+    <div class="contenedor">
+      <a href="/" class="logo">Tasa<span>Coche</span></a>
+      <nav class="menu">
+        <a href="/">Inicio</a>
+        <a href="/tasar" class="activo">Tasar mi coche</a>
+        <a href="/mercado">Mercado</a>
+        <a href="/docs">API</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="contenedor">
+    <div class="titulo-pagina">
+      <h1>Tasar mi coche</h1>
+      <p>Rellena los datos de tu coche. Cuanto más se parezcan a la realidad, más precisa será la estimación.</p>
+    </div>
+
+    <div class="rejilla rejilla-2 seccion">
+
+      <!-- ============ FORMULARIO ============ -->
+      <form class="tarjeta" id="formulario">
+        <div class="fila-campos">
+          <div class="campo">
+            <label for="marca">Marca</label>
+            <select id="marca" required></select>
+          </div>
+          <div class="campo">
+            <label for="modelo">Modelo</label>
+            <select id="modelo" required disabled>
+              <option value="">Elige primero la marca</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Este aviso aparece al elegir el modelo -->
+        <div class="aviso" id="aviso-ficha" hidden></div>
+
+        <div class="fila-campos">
+          <div class="campo">
+            <label for="anio">Año de matriculación</label>
+            <input type="number" id="anio" min="2000" max="2020" required>
+            <div class="ayuda">Entre 2000 y 2020.</div>
+          </div>
+          <div class="campo">
+            <label for="km">Kilómetros</label>
+            <input type="number" id="km" min="0" max="500000" step="1000" required>
+            <div class="ayuda">Los que marca el cuentakilómetros.</div>
+          </div>
+        </div>
+
+        <div class="fila-campos">
+          <div class="campo">
+            <label for="transmision">Cambio</label>
+            <select id="transmision" required></select>
+          </div>
+          <div class="campo">
+            <label for="combustible">Combustible</label>
+            <select id="combustible" required></select>
+          </div>
+        </div>
+
+        <div class="fila-campos">
+          <div class="campo">
+            <label for="motor">Motor (litros)</label>
+            <input type="number" id="motor" min="0.6" max="6.6" step="0.1" required>
+            <div class="ayuda">Cilindrada. Por ejemplo 1.6 si es un 1.600 cc.</div>
+          </div>
+          <div class="campo">
+            <label for="consumo">Consumo (km/L)</label>
+            <input type="number" id="consumo" min="4" max="53" step="0.1" required>
+            <div class="ayuda">Kilómetros que hace con un litro. Un coche medio hace unos 19 km/L.</div>
+          </div>
+        </div>
+
+        <div class="campo">
+          <label for="impuesto">Impuesto de circulación anual (£)</label>
+          <input type="number" id="impuesto" min="0" max="600" required>
+          <div class="ayuda">Impuesto británico, depende de las emisiones. Si no lo sabes, deja el valor típico.</div>
+        </div>
+
+        <button type="submit" class="boton boton-ancho" id="boton-calcular">Calcular precio</button>
+        <div class="mensaje-error" id="error"></div>
+      </form>
+
+      <!-- ============ RESULTADO ============ -->
+      <div class="tarjeta" id="resultado">
+        <div class="resultado-vacio">
+          Aquí aparecerá el precio estimado de tu coche cuando pulses <strong>Calcular precio</strong>.
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">Proyecto Big Data I · Estimación orientativa basada en anuncios del Reino Unido</div>
+  </footer>
+
+  <script src="/web/comun.js"></script>
+  <script>
+    // Atajo para no escribir document.getElementById cada vez
+    const $ = (id) => document.getElementById(id);
+
+    // ---------- 1. Al abrir la página: rellenar los desplegables ----------
+    async function iniciar() {
+      await cargarMarcas($("marca"), "Elige una marca");
+      rellenarSelect($("transmision"), Object.entries(TRANSMISIONES).map(([valor, texto]) => ({ valor, texto })));
+      rellenarSelect($("combustible"), Object.entries(COMBUSTIBLES).map(([valor, texto]) => ({ valor, texto })));
+    }
+
+    // ---------- 2. Al cambiar la marca: cargar sus modelos ----------
+    $("marca").addEventListener("change", async () => {
+      const marca = $("marca").value;
+      $("modelo").disabled = !marca;
+      if (!marca) return;
+      const datos = await pedirApi(`/api/modelos/${marca}`);
+      rellenarSelect($("modelo"), datos.modelos.map(m => ({ valor: m, texto: m })), "Elige un modelo");
+    });
+
+    // ---------- 3. Al elegir el modelo: rellenar con sus valores típicos ----------
+    $("modelo").addEventListener("change", async () => {
+      const modelo = $("modelo").value;
+      if (!modelo) return;
+      const ficha = await pedirApi(`/api/ficha/${$("marca").value}/${encodeURIComponent(modelo)}`);
+
+      $("anio").value = ficha.anio_tipico;
+      $("km").value = 30000;
+      $("transmision").value = ficha.transmision_mas_comun;
+      $("combustible").value = ficha.combustible_mas_comun;
+      $("motor").value = ficha.motor_tipico.toFixed(1);
+      $("consumo").value = ficha.consumo_kml_tipico;
+      $("impuesto").value = ficha.impuesto_tipico_gbp;
+
+      $("aviso-ficha").hidden = false;
+      $("aviso-ficha").textContent =
+        `Hemos rellenado los valores más habituales del ${modelo} según ${formatoNumero(ficha.anuncios)} anuncios. ` +
+        `Cámbialos si tu coche es distinto.`;
+    });
+
+    // ---------- 4. Al pulsar "Calcular precio": pedir la predicción ----------
+    $("formulario").addEventListener("submit", async (evento) => {
+      evento.preventDefault();          // evita que la página se recargue
+      $("error").textContent = "";
+      $("boton-calcular").disabled = true;
+      $("boton-calcular").textContent = "Calculando...";
+
+      // Juntamos los datos del formulario en la dirección de la API
+      const parametros = new URLSearchParams({
+        marca: $("marca").value,
+        modelo_coche: $("modelo").value,
+        anio: $("anio").value,
+        transmision: $("transmision").value,
+        combustible: $("combustible").value,
+        km: $("km").value,
+        motor: $("motor").value,
+        consumo_kml: $("consumo").value,
+        impuesto: $("impuesto").value,
+      });
+
+      try {
+        const r = await pedirApi(`/api/predecir?${parametros}`);
+        mostrarResultado(r);
+      } catch (error) {
+        $("error").textContent = error.message;
+      }
+      $("boton-calcular").disabled = false;
+      $("boton-calcular").textContent = "Calcular precio";
+    });
+
+    // ---------- 5. Pintar el resultado en la tarjeta de la derecha ----------
+    function mostrarResultado(r) {
+      const marca = $("marca").selectedOptions[0].textContent;
+      let comparacion = "No hay anuncios de este modelo y año para comparar.";
+      if (r.precio_medio_parecidos_gbp) {
+        comparacion = `${formatoPrecio(r.precio_medio_parecidos_gbp)} de media en ${formatoNumero(r.anuncios_parecidos)} anuncios`;
+      }
+
+      $("resultado").innerHTML = `
+        <div class="etiqueta">Precio estimado</div>
+        <div class="precio-grande">${formatoPrecio(r.precio_estimado_gbp)}</div>
+        <p class="nota">${marca} ${$("modelo").value} de ${$("anio").value}</p>
+        <ul class="lista-datos">
+          <li><span>Kilómetros</span><span>${formatoNumero(Number($("km").value))} km</span></li>
+          <li><span>Cambio</span><span>${TRANSMISIONES[$("transmision").value]}</span></li>
+          <li><span>Combustible</span><span>${COMBUSTIBLES[$("combustible").value]}</span></li>
+          <li><span>Motor</span><span>${Number($("motor").value).toFixed(1)} L</span></li>
+          <li><span>Consumo</span><span>${$("consumo").value} km/L</span></li>
+          <li><span>Mismo modelo y año</span><span>${comparacion}</span></li>
+        </ul>
+        <p class="nota" style="margin-top:14px">Estimación del modelo Random Forest entrenado con anuncios reales.</p>`;
+    }
+
+    iniciar();
+  </script>
+</body>
+</html>

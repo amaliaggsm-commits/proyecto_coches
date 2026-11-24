@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tasador de coches | Mercado</title>
+  <link rel="stylesheet" href="/web/estilos.css">
+</head>
+<body>
+
+  <header class="cabecera">
+    <div class="contenedor">
+      <a href="/" class="logo">Tasa<span>Coche</span></a>
+      <nav class="menu">
+        <a href="/">Inicio</a>
+        <a href="/tasar">Tasar mi coche</a>
+        <a href="/mercado" class="activo">Mercado</a>
+        <a href="/docs">API</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="contenedor">
+    <div class="titulo-pagina">
+      <h1>Mercado</h1>
+      <p>Explora los anuncios por marca: cómo cambia el precio con los años y qué coches hay a la venta.</p>
+    </div>
+
+    <!-- Filtros -->
+    <section class="tarjeta seccion" style="padding:20px; margin-top:24px">
+      <div class="rejilla rejilla-4">
+        <div class="campo" style="margin:0">
+          <label for="marca">Marca</label>
+          <select id="marca"></select>
+        </div>
+        <div class="campo" style="margin:0">
+          <label for="modelo">Modelo</label>
+          <select id="modelo"></select>
+        </div>
+        <div class="campo" style="margin:0">
+          <label for="anio">Año</label>
+          <input type="number" id="anio" min="2000" max="2020" placeholder="Todos">
+        </div>
+        <div class="campo" style="margin:0">
+          <label for="precio-max">Precio máximo (£)</label>
+          <input type="number" id="precio-max" min="0" step="1000" placeholder="Sin límite">
+        </div>
+      </div>
+    </section>
+
+    <!-- Gráfico: precio medio por año -->
+    <section class="tarjeta" style="margin-top:20px">
+      <h2 id="titulo-grafico">Precio medio por año</h2>
+      <p class="nota">Precio medio de los anuncios según el año de matriculación (desde 2010).</p>
+      <div class="grafico" id="grafico"></div>
+    </section>
+
+    <!-- Tabla de anuncios -->
+    <section class="tarjeta" style="margin-top:20px">
+      <h2>Anuncios</h2>
+      <p class="nota" id="texto-encontrados"></p>
+      <div class="tabla-contenedor">
+        <table>
+          <thead>
+            <tr>
+              <th>Modelo</th><th class="numero">Año</th><th class="numero">Kilómetros</th>
+              <th>Cambio</th><th>Combustible</th><th class="numero">Motor</th>
+              <th class="numero">Consumo</th><th class="numero">Precio</th>
+            </tr>
+          </thead>
+          <tbody id="tabla"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">Proyecto Big Data I · Datos: 100,000 UK Used Car Data set (Kaggle)</div>
+  </footer>
+
+  <script src="/web/comun.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    // ---------- Gráfico de barras hecho con divs ----------
+    async function dibujarGrafico() {
+      const marca = $("marca").value;
+      const datos = await pedirApi(`/api/precio-por-anio/${marca}`);
+      const maximo = Math.max(...datos.map(d => d.precio_medio_gbp));
+
+      $("titulo-grafico").textContent = `Precio medio por año: ${$("marca").selectedOptions[0].textContent}`;
+      $("grafico").innerHTML = "";
+      for (const d of datos) {
+        const altura = (d.precio_medio_gbp / maximo) * 100;   // en porcentaje
+        $("grafico").innerHTML += `
+          <div class="barra-columna" title="${formatoNumero(d.coches)} anuncios">
+            <div class="barra-valor">${formatoPrecio(d.precio_medio_gbp)}</div>
+            <div class="barra" style="height:${altura}%"></div>
+            <div class="barra-año">${d.anio}</div>
+          </div>`;
+      }
+    }
+
+    // ---------- Tabla de anuncios con los filtros ----------
+    async function cargarTabla() {
+      const parametros = new URLSearchParams({ limite: 25 });
+      if ($("modelo").value) parametros.append("modelo_coche", $("modelo").value);
+      if ($("anio").value) parametros.append("anio", $("anio").value);
+      if ($("precio-max").value) parametros.append("precio_max", $("precio-max").value);
+
+      try {
+        const datos = await pedirApi(`/api/coches/${$("marca").value}?${parametros}`);
+        $("texto-encontrados").textContent =
+          `${formatoNumero(datos.encontrados)} anuncios encontrados. Se muestran los ${datos.coches.length} primeros.`;
+        $("tabla").innerHTML = "";
+        for (const c of datos.coches) {
+          $("tabla").innerHTML += `
+            <tr>
+              <td>${c.modelo}</td>
+              <td class="numero">${c.anio}</td>
+              <td class="numero">${formatoNumero(c.km)}</td>
+              <td>${TRANSMISIONES[c.transmision]}</td>
+              <td>${COMBUSTIBLES[c.combustible]}</td>
+              <td class="numero">${c.motor.toFixed(1)} L</td>
+              <td class="numero">${c.consumo_kml} km/L</td>
+              <td class="numero"><strong>${formatoPrecio(c.precio_gbp)}</strong></td>
+            </tr>`;
+        }
+      } catch (error) {
+        $("texto-encontrados").textContent = error.message;
+        $("tabla").innerHTML = "";
+      }
+    }
+
+    // ---------- Cuando cambia la marca: nuevos modelos, gráfico y tabla ----------
+    async function cambiarMarca() {
+      const datos = await pedirApi(`/api/modelos/${$("marca").value}`);
+      rellenarSelect($("modelo"), datos.modelos.map(m => ({ valor: m, texto: m })), "Todos");
+      dibujarGrafico();
+      cargarTabla();
+    }
+
+    // ---------- Al abrir la página ----------
+    async function iniciar() {
+      await cargarMarcas($("marca"));
+      // Si venimos de la portada con ?marca=bmw, elegimos esa marca
+      const marcaUrl = new URLSearchParams(location.search).get("marca");
+      if (marcaUrl) $("marca").value = marcaUrl;
+      cambiarMarca();
+    }
+
+    $("marca").addEventListener("change", cambiarMarca);
+    $("modelo").addEventListener("change", cargarTabla);
+    $("anio").addEventListener("change", cargarTabla);
+    $("precio-max").addEventListener("change", cargarTabla);
+
+    iniciar();
+  </script>
+</body>
+</html>

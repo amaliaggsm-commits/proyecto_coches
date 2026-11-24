@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tasador de coches | Inicio</title>
+  <link rel="stylesheet" href="/web/estilos.css">
+</head>
+<body>
+
+  <!-- Cabecera con el menú (es igual en todas las páginas) -->
+  <header class="cabecera">
+    <div class="contenedor">
+      <a href="/" class="logo">Tasa<span>Coche</span></a>
+      <nav class="menu">
+        <a href="/" class="activo">Inicio</a>
+        <a href="/tasar">Tasar mi coche</a>
+        <a href="/mercado">Mercado</a>
+        <a href="/docs">API</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Portada -->
+  <section class="portada">
+    <div class="contenedor">
+      <h1>Descubre cuánto vale tu coche de segunda mano</h1>
+      <p>Comparamos tu coche con casi 100.000 anuncios reales y un modelo de inteligencia
+         artificial calcula su precio de mercado en unos segundos.</p>
+      <a href="/tasar" class="boton boton-claro">Tasar mi coche</a>
+    </div>
+  </section>
+
+  <main class="contenedor">
+
+    <!-- Cifras: se rellenan con /api/resumen -->
+    <section class="rejilla rejilla-4 subir">
+      <div class="tarjeta"><div class="cifra" id="total-coches">-</div><div class="cifra-texto">anuncios analizados</div></div>
+      <div class="tarjeta"><div class="cifra" id="total-marcas">-</div><div class="cifra-texto">marcas</div></div>
+      <div class="tarjeta"><div class="cifra" id="total-modelos">-</div><div class="cifra-texto">modelos distintos</div></div>
+      <div class="tarjeta"><div class="cifra" id="precio-medio">-</div><div class="cifra-texto">precio medio</div></div>
+    </section>
+
+    <!-- Cómo funciona -->
+    <section class="seccion">
+      <h2>Cómo funciona</h2>
+      <div class="rejilla rejilla-3">
+        <div class="tarjeta">
+          <div class="paso-numero">1</div>
+          <h3>Elige tu coche</h3>
+          <p>Selecciona la marca y el modelo. Rellenamos el resto con los valores más habituales.</p>
+        </div>
+        <div class="tarjeta">
+          <div class="paso-numero">2</div>
+          <h3>Ajusta los datos</h3>
+          <p>Indica el año, los kilómetros, el combustible y el consumo reales de tu coche.</p>
+        </div>
+        <div class="tarjeta">
+          <div class="paso-numero">3</div>
+          <h3>Recibe el precio</h3>
+          <p>El modelo Random Forest estima el precio y lo comparamos con anuncios parecidos.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Marcas: se rellenan con /api/marcas -->
+    <section class="seccion">
+      <h2>Marcas disponibles</h2>
+      <div class="rejilla rejilla-3" id="lista-marcas"></div>
+    </section>
+
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">
+      Proyecto Big Data I · Datos: 100,000 UK Used Car Data set (Kaggle) · Precios de mercado del Reino Unido
+    </div>
+  </footer>
+
+  <script src="/web/comun.js"></script>
+  <script>
+    // Al abrir la página pedimos los datos a la API y los colocamos
+    async function cargarPortada() {
+      const resumen = await pedirApi("/api/resumen");
+      document.getElementById("total-coches").textContent = formatoNumero(resumen.total_coches);
+      document.getElementById("total-marcas").textContent = resumen.total_marcas;
+      document.getElementById("total-modelos").textContent = resumen.total_modelos;
+      document.getElementById("precio-medio").textContent = formatoPrecio(resumen.precio_medio_gbp);
+
+      const marcas = await pedirApi("/api/marcas");
+      const lista = document.getElementById("lista-marcas");
+      for (const marca of marcas) {
+        lista.innerHTML += `
+          <a class="marca-enlace" href="/mercado?marca=${marca.id}">
+            ${marca.nombre} <span>${formatoNumero(marca.coches)} anuncios</span>
+          </a>`;
+      }
+    }
+    cargarPortada();
+  </script>
+</body>
+</html>
