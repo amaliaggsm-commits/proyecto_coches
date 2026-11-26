@@ -17,6 +17,7 @@
         <a href="/tasar">Tasar mi coche</a>
         <a href="/mercado">Mercado</a>
         <a href="/docs">API</a>
+        <select id="moneda" class="selector-moneda" title="Moneda"></select>
       </nav>
     </div>
   </header>
@@ -81,6 +82,7 @@
   <script>
     // Al abrir la página pedimos los datos a la API y los colocamos
     async function cargarPortada() {
+      await prepararMoneda();
       const resumen = await pedirApi("/api/resumen");
       document.getElementById("total-coches").textContent = formatoNumero(resumen.total_coches);
       document.getElementById("total-marcas").textContent = resumen.total_marcas;

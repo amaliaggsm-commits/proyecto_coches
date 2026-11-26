@@ -13,10 +13,42 @@ async function pedirApi(url) {
   return datos;
 }
 
-// Escribe un precio con separador de miles: 15230 -> "15.230 £"
-// (En el paso 2 esta función convertirá a la moneda elegida)
+// ---------- Moneda elegida por el usuario ----------
+// Los precios de la API vienen siempre en libras. Aquí guardamos la moneda
+// elegida y cuánto vale 1 libra en ella (lo da /api/monedas).
+let monedaActual = { codigo: "GBP", simbolo: "£", tipo: 1 };
+let fuenteTipos = "";
+
+// Rellena el selector de moneda de la cabecera. Se llama al abrir cada página.
+async function prepararMoneda() {
+  const datos = await pedirApi("/api/monedas");
+  fuenteTipos = datos.fuente;
+
+  // La moneda elegida se recuerda en el navegador (por defecto, euros)
+  const guardada = localStorage.getItem("moneda") || "EUR";
+  monedaActual = datos.monedas.find(m => m.codigo === guardada) || datos.monedas[0];
+
+  const select = document.getElementById("moneda");
+  rellenarSelect(select, datos.monedas.map(m => ({ valor: m.codigo, texto: `${m.codigo} (${m.simbolo})` })));
+  select.value = monedaActual.codigo;
+
+  // Al cambiar de moneda, la guardamos y recargamos la página
+  select.addEventListener("change", () => {
+    localStorage.setItem("moneda", select.value);
+    location.reload();
+  });
+}
+
+// Convierte un precio en libras a la moneda elegida y lo escribe bonito:
+// 15230 libras -> "18.196 €"
 function formatoPrecio(libras) {
-  return formatoNumero(libras) + " £";
+  const valor = Math.round(libras * monedaActual.tipo);
+  return formatoNumero(valor) + " " + monedaActual.simbolo;
+}
+
+// Lo contrario: pasa una cantidad en la moneda elegida a libras (para los filtros)
+function aLibras(cantidad) {
+  return Math.round(cantidad / monedaActual.tipo);
 }
 
 // Escribe un número con separador de miles: 96918 -> "96.918"

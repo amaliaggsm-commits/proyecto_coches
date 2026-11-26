@@ -16,6 +16,7 @@
         <a href="/tasar" class="activo">Tasar mi coche</a>
         <a href="/mercado">Mercado</a>
         <a href="/docs">API</a>
+        <select id="moneda" class="selector-moneda" title="Moneda"></select>
       </nav>
     </div>
   </header>
@@ -114,6 +115,7 @@
 
     // ---------- 1. Al abrir la página: rellenar los desplegables ----------
     async function iniciar() {
+      await prepararMoneda();
       await cargarMarcas($("marca"), "Elige una marca");
       rellenarSelect($("transmision"), Object.entries(TRANSMISIONES).map(([valor, texto]) => ({ valor, texto })));
       rellenarSelect($("combustible"), Object.entries(COMBUSTIBLES).map(([valor, texto]) => ({ valor, texto })));
@@ -190,6 +192,7 @@
         <div class="etiqueta">Precio estimado</div>
         <div class="precio-grande">${formatoPrecio(r.precio_estimado_gbp)}</div>
         <p class="nota">${marca} ${$("modelo").value} de ${$("anio").value}</p>
+        ${textoCambio(r.precio_estimado_gbp)}
         <ul class="lista-datos">
           <li><span>Kilómetros</span><span>${formatoNumero(Number($("km").value))} km</span></li>
           <li><span>Cambio</span><span>${TRANSMISIONES[$("transmision").value]}</span></li>
@@ -199,6 +202,14 @@
           <li><span>Mismo modelo y año</span><span>${comparacion}</span></li>
         </ul>
         <p class="nota" style="margin-top:14px">Estimación del modelo Random Forest entrenado con anuncios reales.</p>`;
+    }
+
+    // Si la moneda no es la libra, explicamos el cambio aplicado
+    function textoCambio(libras) {
+      if (monedaActual.codigo === "GBP") return "";
+      return `<p class="nota">Precio original: ${formatoNumero(libras)} £.
+        Cambio: 1 £ = ${monedaActual.tipo.toLocaleString("es-ES")} ${monedaActual.simbolo}
+        (${fuenteTipos}).</p>`;
     }
 
     iniciar();

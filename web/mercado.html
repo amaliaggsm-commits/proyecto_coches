@@ -16,6 +16,7 @@
         <a href="/tasar">Tasar mi coche</a>
         <a href="/mercado" class="activo">Mercado</a>
         <a href="/docs">API</a>
+        <select id="moneda" class="selector-moneda" title="Moneda"></select>
       </nav>
     </div>
   </header>
@@ -42,7 +43,7 @@
           <input type="number" id="anio" min="2000" max="2020" placeholder="Todos">
         </div>
         <div class="campo" style="margin:0">
-          <label for="precio-max">Precio máximo (£)</label>
+          <label for="precio-max">Precio máximo (<span id="simbolo-moneda">£</span>)</label>
           <input type="number" id="precio-max" min="0" step="1000" placeholder="Sin límite">
         </div>
       </div>
@@ -106,7 +107,8 @@
       const parametros = new URLSearchParams({ limite: 25 });
       if ($("modelo").value) parametros.append("modelo_coche", $("modelo").value);
       if ($("anio").value) parametros.append("anio", $("anio").value);
-      if ($("precio-max").value) parametros.append("precio_max", $("precio-max").value);
+      // El usuario escribe el precio en su moneda; la API lo necesita en libras
+      if ($("precio-max").value) parametros.append("precio_max", aLibras($("precio-max").value));
 
       try {
         const datos = await pedirApi(`/api/coches/${$("marca").value}?${parametros}`);
@@ -142,6 +144,8 @@
 
     // ---------- Al abrir la página ----------
     async function iniciar() {
+      await prepararMoneda();
+      $("simbolo-moneda").textContent = monedaActual.simbolo;
       await cargarMarcas($("marca"));
       // Si venimos de la portada con ?marca=bmw, elegimos esa marca
       const marcaUrl = new URLSearchParams(location.search).get("marca");

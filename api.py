@@ -1,3 +1,14 @@
+"""
+Tasador de coches de segunda mano.
+
+Arrancar:  uv run uvicorn api:app --reload
+Web:       http://127.0.0.1:8000
+API:       http://127.0.0.1:8000/docs
+"""
+
+import json
+import urllib.request
+from datetime import date
 from enum import Enum
 
 import joblib
@@ -21,6 +32,7 @@ app = FastAPI(
         {"name": "Información", "description": "Marcas, modelos y resumen de los datos."},
         {"name": "Consultas", "description": "Búsqueda de coches y precios medios."},
         {"name": "Predicción", "description": "Precio estimado por el modelo de IA."},
+        {"name": "Monedas", "description": "Tipos de cambio de una API externa (Frankfurter, Banco Central Europeo)."},
     ],
 )
 
@@ -253,3 +265,82 @@ def predecir(
         "anuncios_parecidos": len(parecidos),
         "precio_medio_parecidos_gbp": round(parecidos["price"].mean()) if len(parecidos) else None,
     }
+
+
+# =============================================================================
+# 8. API: MONEDAS (consumo de una API externa)
+# Los precios del dataset están en libras. Para convertirlos pedimos los tipos
+# de cambio a Frankfurter, una API gratuita que publica los datos del Banco
+# Central Europeo. No necesita registro ni clave.
+# =============================================================================
+URL_TIPOS_CAMBIO = "https://api.frankfurter.dev/v1/latest?from=GBP&to=EUR,USD,CHF"
+
+MONEDAS = {
+    "GBP": {"nombre": "Libra esterlina", "simbolo": "£"},
+    "EUR": {"nombre": "Euro", "simbolo": "€"},
+    "USD": {"nombre": "Dólar estadounidense", "simbolo": "$"},
+    "CHF": {"nombre": "Franco suizo", "simbolo": "CHF"},
+}
+
+# Tipos de cambio de reserva, por si no hay internet (así la web nunca falla)
+TIPOS_RESERVA = {"GBP": 1.0, "EUR": 1.19, "USD": 1.31, "CHF": 1.10}
+
+# Guardamos los tipos del día para no llamar a la API externa en cada petición
+cache_tipos = {"fecha": None, "tipos": None, "fuente": None}
+
+
+def obtener_tipos_cambio():
+    hoy = date.today()
+    if cache_tipos["fecha"] == hoy:
+        return cache_tipos
+
+    try:
+        peticion = urllib.request.Request(URL_TIPOS_CAMBIO, headers={"User-Agent": "proyecto-coches"})
+        with urllib.request.urlopen(peticion, timeout=5) as respuesta:
+            datos = json.load(respuesta)
+        tipos = {"GBP": 1.0, **datos["rates"]}
+        cache_tipos.update(fecha=hoy, tipos=tipos, fuente=f"Banco Central Europeo, {datos['date']}")
+    except Exception:
+        # Sin conexión: usamos los valores de reserva y lo indicamos
+        cache_tipos.update(fecha=hoy, tipos=TIPOS_RESERVA, fuente="valores aproximados, sin conexión")
+
+    return cache_tipos
+
+
+@app.get("/api/monedas", tags=["Monedas"], summary="Monedas disponibles y tipos de cambio")
+def monedas():
+    """Cuánto vale 1 libra en cada moneda. La web lo usa para mostrar los precios."""
+    datos = obtener_tipos_cambio()
+    return {
+        "fuente": datos["fuente"],
+        "monedas": [
+            {"codigo": codigo, "nombre": info["nombre"], "simbolo": info["simbolo"],
+             "tipo": datos["tipos"][codigo]}
+            for codigo, info in MONEDAS.items()
+        ],
+    }
+
+
+@app.get("/api/convertir", tags=["Monedas"], summary="Convertir un precio de libras a otra moneda")
+def convertir(
+    cantidad: float = Query(gt=0, description="Precio en libras"),
+    moneda: str = Query("EUR", description="GBP, EUR, USD o CHF"),
+):
+    moneda = moneda.upper()
+    if moneda not in MONEDAS:
+        raise HTTPException(404, "Moneda no disponible. Usa GBP, EUR, USD o CHF")
+    datos = obtener_tipos_cambio()
+    tipo = datos["tipos"][moneda]
+    return {
+        "libras": cantidad,
+        "moneda": moneda,
+        "tipo_cambio": tipo,
+        "resultado": round(cantidad * tipo, 2),
+        "fuente": datos["fuente"],
+    }
+
+
+# =============================================================================
+# 9. PRÓXIMO PASO
+# Paso 3: POST, PUT y DELETE guardando tasaciones en SQLite.
+# =============================================================================

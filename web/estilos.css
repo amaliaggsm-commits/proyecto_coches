@@ -45,6 +45,12 @@ a:hover { text-decoration: underline; }
 }
 .menu a:hover { background: rgba(255,255,255,0.08); text-decoration: none; }
 .menu a.activo { background: rgba(255,255,255,0.15); color: white; }
+.menu { align-items: center; }
+.selector-moneda {
+  margin-left: 8px; padding: 6px 8px; border-radius: var(--radio); font-family: inherit;
+  background: transparent; color: white; border: 1px solid rgba(255,255,255,0.35); font-size: 14px;
+}
+.selector-moneda option { color: var(--texto); }
 
 /* ---------- Portada ---------- */
 .portada { background: var(--principal); color: white; padding: 56px 0 72px; }
