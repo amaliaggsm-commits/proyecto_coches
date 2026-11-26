@@ -18,6 +18,8 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from sklearn.metrics import mean_absolute_error, r2_score
+from sklearn.model_selection import train_test_split
 
 # =============================================================================
 # 1. CREAR LA APLICACIÓN
@@ -31,7 +33,7 @@ app = FastAPI(
     ),
     version="2.0",
     openapi_tags=[
-        {"name": "Información", "description": "Marcas, modelos y resumen de los datos."},
+        {"name": "Información", "description": "Marcas, modelos, resumen y catálogo de los datos."},
         {"name": "Consultas", "description": "Búsqueda de coches y precios medios."},
         {"name": "Predicción", "description": "Precio estimado por el modelo de IA."},
         {"name": "Monedas", "description": "Tipos de cambio de una API externa (Frankfurter, Banco Central Europeo)."},
@@ -122,6 +124,11 @@ def pagina_mis_tasaciones():
     return FileResponse("web/mis-tasaciones.html")
 
 
+@app.get("/proyecto", include_in_schema=False)
+def pagina_proyecto():
+    return FileResponse("web/proyecto.html")
+
+
 # =============================================================================
 # 5. API: INFORMACIÓN
 # =============================================================================
@@ -136,6 +143,43 @@ def resumen():
         "precio_medio_gbp": round(coches["price"].mean()),
         "precio_mediano_gbp": round(coches["price"].median()),
     }
+
+
+# Descripción de cada columna del dataset (fase de comprensión de los datos)
+DESCRIPCIONES = {
+    "model": "Modelo del coche",
+    "year": "Año de matriculación",
+    "price": "Precio de venta en libras (variable a predecir)",
+    "transmission": "Tipo de cambio",
+    "mileage": "Millas recorridas",
+    "fuelType": "Tipo de combustible",
+    "tax": "Impuesto de circulación anual en libras",
+    "mpg": "Consumo en millas por galón británico",
+    "engineSize": "Cilindrada del motor en litros",
+    "brand": "Marca (la añadimos al unir los 9 archivos)",
+}
+
+
+COLUMNAS_CATEGORICAS = ["model", "transmission", "fuelType", "brand"]
+
+
+@app.get("/api/catalogo", tags=["Información"], summary="Catálogo de datos: qué tiene cada columna")
+def catalogo():
+    resultado = []
+    for columna, descripcion in DESCRIPCIONES.items():
+        serie = coches[columna]
+        fila = {"columna": columna, "descripcion": descripcion, "vacios": int(serie.isnull().sum())}
+        if columna in COLUMNAS_CATEGORICAS:
+            fila["tipo"] = "Categórica"
+            fila["distintos"] = int(serie.nunique())
+            fila["ejemplos"] = serie.value_counts().index[:3].tolist()
+        else:
+            fila["tipo"] = "Numérica"
+            fila["minimo"] = float(serie.min())
+            fila["maximo"] = float(serie.max())
+            fila["media"] = round(float(serie.mean()), 1)
+        resultado.append(fila)
+    return resultado
 
 
 @app.get("/api/marcas", tags=["Información"], summary="Marcas con su número de coches")
@@ -279,6 +323,29 @@ def predecir(
         "anuncios_parecidos": len(parecidos),
         "precio_medio_parecidos_gbp": round(parecidos["price"].mean()) if len(parecidos) else None,
     }
+
+
+@app.get("/api/evaluacion", tags=["Predicción"], summary="Calidad del modelo con datos de prueba")
+def evaluacion():
+    """Repite la separación de modelo.py (80 % entrenamiento, 20 % prueba, random_state=42)
+    y mide el error del modelo con los coches de prueba, que no vio al entrenar."""
+    if "resultado" not in cache_evaluacion:
+        X = coches.drop(columns=["price"])
+        y = coches["price"]
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+        prediccion = modelo.predict(X_test)
+        error_medio = mean_absolute_error(y_test, prediccion)
+        cache_evaluacion["resultado"] = {
+            "coches_entrenamiento": len(X_train),
+            "coches_prueba": len(X_test),
+            "error_medio_gbp": round(error_medio),
+            "error_medio_porcentaje": round(100 * error_medio / y_test.mean(), 1),
+            "r2": round(r2_score(y_test, prediccion), 3),
+        }
+    return cache_evaluacion["resultado"]
+
+
+cache_evaluacion = {}     # se calcula una vez y se guarda
 
 
 # =============================================================================

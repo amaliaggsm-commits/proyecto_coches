@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tasador de coches | El proyecto</title>
+  <link rel="stylesheet" href="/web/estilos.css">
+</head>
+<body>
+
+  <header class="cabecera">
+    <div class="contenedor">
+      <a href="/" class="logo">Tasa<span>Coche</span></a>
+      <nav class="menu">
+        <a href="/">Inicio</a>
+        <a href="/tasar">Tasar mi coche</a>
+        <a href="/mercado">Mercado</a>
+        <a href="/mis-tasaciones">Mis tasaciones</a>
+        <a href="/proyecto" class="activo">El proyecto</a>
+        <a href="/docs">API</a>
+        <select id="moneda" class="selector-moneda" title="Moneda"></select>
+      </nav>
+    </div>
+  </header>
+
+  <main class="contenedor">
+    <div class="titulo-pagina">
+      <h1>El proyecto</h1>
+      <p>Proyecto final de Big Data I. Seguimos las fases de la metodología CRISP-DM
+         y ponemos el foco en el despliegue del modelo mediante una API.</p>
+    </div>
+
+    <!-- Índice de fases -->
+    <nav class="indice">
+      <a href="#negocio">1. Negocio</a>
+      <a href="#datos">2. Datos</a>
+      <a href="#preparacion">3. Preparación</a>
+      <a href="#modelado">4. Modelado</a>
+      <a href="#evaluacion">5. Evaluación</a>
+      <a href="#despliegue">6. Despliegue</a>
+    </nav>
+
+    <!-- ===================== 1. NEGOCIO ===================== -->
+    <section class="tarjeta fase" id="negocio">
+      <div class="fase-numero">Fase 1</div>
+      <h2>Comprensión del negocio</h2>
+      <p>El mercado de coches de segunda mano mueve millones de operaciones al año, pero el precio
+         de cada coche depende de muchos factores: marca, modelo, año, kilómetros, combustible o motor.
+         Quien vende no sabe cuánto pedir y quien compra no sabe si el precio es justo.</p>
+      <p><strong>Objetivo:</strong> estimar el precio de mercado de un coche usado a partir de sus características.</p>
+      <div class="rejilla rejilla-3" style="margin-top:16px">
+        <div class="caja-gris"><h3>Particulares</h3><p>Saben cuánto pedir por su coche o si una oferta es razonable.</p></div>
+        <div class="caja-gris"><h3>Concesionarios</h3><p>Tasan en segundos los coches que reciben a cambio de uno nuevo.</p></div>
+        <div class="caja-gris"><h3>Portales de anuncios</h3><p>Avisan si un anuncio está por encima o por debajo del mercado.</p></div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. DATOS ===================== -->
+    <section class="tarjeta fase" id="datos">
+      <div class="fase-numero">Fase 2</div>
+      <h2>Comprensión de los datos</h2>
+      <p>Usamos el dataset público <strong>100,000 UK Used Car Data set</strong> de Kaggle: anuncios reales
+         de coches usados del Reino Unido, repartidos en 9 archivos CSV, uno por marca.</p>
+
+      <div class="rejilla rejilla-3" style="margin:16px 0">
+        <div class="caja-gris"><div class="cifra" id="filas">-</div><div class="cifra-texto">filas (el mínimo era 10.000)</div></div>
+        <div class="caja-gris"><div class="cifra">10</div><div class="cifra-texto">columnas (el mínimo era 7)</div></div>
+        <div class="caja-gris"><div class="cifra">4</div><div class="cifra-texto">categóricas (el mínimo era 2)</div></div>
+      </div>
+
+      <h3>Catálogo de datos</h3>
+      <div class="tabla-contenedor">
+        <table>
+          <thead><tr><th>Columna</th><th>Descripción</th><th>Tipo</th><th>Valores</th><th class="numero">Vacíos</th></tr></thead>
+          <tbody id="tabla-catalogo"></tbody>
+        </table>
+      </div>
+      <p class="nota" style="margin-top:10px">Esta tabla se genera con la petición GET /api/catalogo.</p>
+    </section>
+
+    <!-- ===================== 3. PREPARACIÓN ===================== -->
+    <section class="tarjeta fase" id="preparacion">
+      <div class="fase-numero">Fase 3</div>
+      <h2>Preparación de los datos</h2>
+      <p>El script <code>preparacion.py</code> une los 9 archivos en <code>data/coches.csv</code> y limpia los datos:</p>
+      <div class="tabla-contenedor">
+        <table>
+          <thead><tr><th>Paso</th><th>Motivo</th><th class="numero">Filas eliminadas</th><th class="numero">Filas que quedan</th></tr></thead>
+          <tbody>
+            <tr><td>Unir los 9 CSV y añadir la columna <code>brand</code></td><td>Tener un único dataset con la marca</td><td class="numero">-</td><td class="numero">99.187</td></tr>
+            <tr><td>Renombrar <code>tax(£)</code> a <code>tax</code> y quitar espacios en <code>model</code></td><td>Nombres homogéneos</td><td class="numero">-</td><td class="numero">99.187</td></tr>
+            <tr><td>Eliminar filas duplicadas</td><td>Anuncios repetidos</td><td class="numero">1.475</td><td class="numero">97.712</td></tr>
+            <tr><td>Quedarnos con años entre 2000 y 2020</td><td>Había un año imposible (2060) y muy pocos coches anteriores a 2000</td><td class="numero">23</td><td class="numero">97.689</td></tr>
+            <tr><td>Quitar motores de 0 litros</td><td>Dato erróneo</td><td class="numero">267</td><td class="numero">97.422</td></tr>
+            <tr><td>Consumo entre 10 y 150 mpg</td><td>Valores imposibles</td><td class="numero">269</td><td class="numero">97.153</td></tr>
+            <tr><td>Quitar transmisión "Other"</td><td>Categoría con muy pocos casos</td><td class="numero">8</td><td class="numero">97.145</td></tr>
+            <tr><td>Quitar combustible "Other" y "Electric"</td><td>Categorías con muy pocos casos</td><td class="numero">227</td><td class="numero"><strong>96.918</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="nota" style="margin-top:10px">El resultado no tiene valores vacíos. En la web mostramos el consumo en km/L
+         (mpg × 0,354) y la distancia en kilómetros (millas × 1,609).</p>
+    </section>
+
+    <!-- ===================== 4. MODELADO ===================== -->
+    <section class="tarjeta fase" id="modelado">
+      <div class="fase-numero">Fase 4</div>
+      <h2>Modelado</h2>
+      <p>El script <code>modelo.py</code> entrena un modelo de regresión que predice <code>price</code>
+         a partir de las otras 9 columnas.</p>
+      <ul class="lista-datos">
+        <li><span>Algoritmo</span><span>Random Forest (50 árboles de decisión)</span></li>
+        <li><span>Variables categóricas</span><span>OneHotEncoder: model, transmission, fuelType, brand</span></li>
+        <li><span>Variables numéricas</span><span>year, mileage, tax, mpg, engineSize</span></li>
+        <li><span>Separación de los datos</span><span>80 % entrenamiento y 20 % prueba</span></li>
+        <li><span>Resultado</span><span>Pipeline guardado en modelo.pkl</span></li>
+      </ul>
+      <p class="nota" style="margin-top:12px">Elegimos Random Forest porque funciona bien con datos tabulares,
+         mezcla variables numéricas y categóricas y apenas necesita ajustes.</p>
+    </section>
+
+    <!-- ===================== 5. EVALUACIÓN ===================== -->
+    <section class="tarjeta fase" id="evaluacion">
+      <div class="fase-numero">Fase 5</div>
+      <h2>Evaluación</h2>
+      <p>Medimos el modelo con los coches de prueba, que no vio durante el entrenamiento.
+         Los datos se calculan en directo con GET /api/evaluacion.</p>
+      <div class="rejilla rejilla-3" style="margin-top:16px">
+        <div class="caja-gris"><div class="cifra" id="error-medio">Calculando...</div><div class="cifra-texto">error medio por coche</div></div>
+        <div class="caja-gris"><div class="cifra" id="error-porcentaje">-</div><div class="cifra-texto">error sobre el precio medio</div></div>
+        <div class="caja-gris"><div class="cifra" id="r2">-</div><div class="cifra-texto">R² (1 sería perfecto)</div></div>
+      </div>
+      <p class="nota" id="texto-evaluacion" style="margin-top:12px"></p>
+    </section>
+
+    <!-- ===================== 6. DESPLIEGUE ===================== -->
+    <section class="tarjeta fase" id="despliegue">
+      <div class="fase-numero">Fase 6</div>
+      <h2>Despliegue</h2>
+      <p>Desplegamos el modelo con una API hecha con <strong>FastAPI</strong>. La misma API sirve esta web,
+         que pide los datos con JavaScript. La documentación técnica está en <a href="/docs">/docs</a>.</p>
+      <div class="tabla-contenedor">
+        <table>
+          <thead><tr><th>Método</th><th>Ruta</th><th>Para qué sirve</th></tr></thead>
+          <tbody>
+            <tr><td><span class="metodo get">GET</span></td><td><code>/api/resumen</code>, <code>/api/catalogo</code></td><td>Resumen y catálogo de los datos</td></tr>
+            <tr><td><span class="metodo get">GET</span></td><td><code>/api/marcas</code>, <code>/api/modelos/{marca}</code>, <code>/api/ficha/{marca}/{modelo}</code></td><td>Marcas, modelos y valores típicos</td></tr>
+            <tr><td><span class="metodo get">GET</span></td><td><code>/api/coches/{marca}</code>, <code>/api/precio-medio</code>, <code>/api/precio-por-anio/{marca}</code></td><td>Consultas con filtros</td></tr>
+            <tr><td><span class="metodo get">GET</span></td><td><code>/api/predecir</code>, <code>/api/evaluacion</code></td><td>Predicción del precio y calidad del modelo</td></tr>
+            <tr><td><span class="metodo get">GET</span></td><td><code>/api/monedas</code>, <code>/api/convertir</code></td><td>Tipos de cambio de una API externa (Frankfurter, Banco Central Europeo)</td></tr>
+            <tr><td><span class="metodo post">POST</span></td><td><code>/api/tasaciones</code></td><td>Guardar una tasación en SQLite</td></tr>
+            <tr><td><span class="metodo get">GET</span></td><td><code>/api/tasaciones</code>, <code>/api/tasaciones/{id}</code></td><td>Leer las tasaciones guardadas</td></tr>
+            <tr><td><span class="metodo put">PUT</span></td><td><code>/api/tasaciones/{id}</code></td><td>Modificar una tasación y recalcular el precio</td></tr>
+            <tr><td><span class="metodo delete">DELETE</span></td><td><code>/api/tasaciones/{id}</code></td><td>Borrar una tasación</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="margin-top:22px">Requisitos del enunciado</h3>
+      <ul class="lista-datos">
+        <li><span>Comprensión del negocio, de los datos y preparación</span><span>Fases 1, 2 y 3</span></li>
+        <li><span>API con peticiones GET</span><span>Hecho</span></li>
+        <li><span>Entrenamiento y validación de un modelo de IA</span><span>Fases 4 y 5</span></li>
+        <li><span>Enriquecimiento con una API externa</span><span>Tipos de cambio de Frankfurter</span></li>
+        <li><span>API con todas las peticiones CRUD</span><span>POST, GET, PUT y DELETE</span></li>
+        <li><span>Persistencia de datos</span><span>Base de datos SQLite (tasaciones.db)</span></li>
+        <li><span>Interfaz de usuario</span><span>Esta web, con 5 páginas</span></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">Proyecto Big Data I · Metodología CRISP-DM · Datos: 100,000 UK Used Car Data set (Kaggle)</div>
+  </footer>
+
+  <script src="/web/comun.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    // Escribe un número del catálogo: enteros sin decimales, el resto con uno
+    function numeroCatalogo(n) {
+      return Number.isInteger(n) ? formatoNumero(n) : n.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+    }
+
+    async function cargarCatalogo() {
+      const resumen = await pedirApi("/api/resumen");
+      $("filas").textContent = formatoNumero(resumen.total_coches);
+
+      const columnas = await pedirApi("/api/catalogo");
+      for (const c of columnas) {
+        let valores;
+        if (c.tipo === "Categórica") {
+          valores = `${c.distintos} distintos, por ejemplo ${c.ejemplos.join(", ")}`;
+        } else if (c.columna === "year") {
+          valores = `De ${c.minimo} a ${c.maximo}`;     // los años sin punto de miles
+        } else {
+          valores = `De ${numeroCatalogo(c.minimo)} a ${numeroCatalogo(c.maximo)}, media ${numeroCatalogo(c.media)}`;
+        }
+        $("tabla-catalogo").innerHTML += `
+          <tr>
+            <td><code>${c.columna}</code></td>
+            <td>${c.descripcion}</td>
+            <td>${c.tipo}</td>
+            <td>${valores}</td>
+            <td class="numero">${c.vacios}</td>
+          </tr>`;
+      }
+    }
+
+    async function cargarEvaluacion() {
+      const e = await pedirApi("/api/evaluacion");
+      $("error-medio").textContent = formatoPrecio(e.error_medio_gbp);
+      $("error-porcentaje").textContent = e.error_medio_porcentaje.toLocaleString("es-ES") + " %";
+      $("r2").textContent = e.r2.toLocaleString("es-ES");
+      $("texto-evaluacion").textContent =
+        `Entrenado con ${formatoNumero(e.coches_entrenamiento)} coches y probado con ${formatoNumero(e.coches_prueba)}. ` +
+        `De media, la predicción se desvía ${formatoPrecio(e.error_medio_gbp)} del precio real del anuncio.`;
+    }
+
+    async function iniciar() {
+      await prepararMoneda();
+      cargarCatalogo();
+      cargarEvaluacion();
+    }
+    iniciar();
+  </script>
+</body>
+</html>

@@ -165,6 +165,27 @@ tr:hover td { background: #fafbfc; }
 .acciones { display: flex; gap: 8px; justify-content: flex-end; }
 .vacio { text-align: center; color: var(--texto-suave); padding: 36px 10px; }
 
+/* ---------- Página del proyecto ---------- */
+.indice { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 4px; }
+.indice a {
+  background: white; border: 1px solid var(--borde); border-radius: var(--radio);
+  padding: 8px 14px; font-size: 14px; color: var(--principal); font-weight: 600;
+}
+.indice a:hover { border-color: var(--acento); text-decoration: none; }
+.fase { margin-top: 20px; scroll-margin-top: 20px; }
+.fase p { color: var(--texto); margin: 0 0 10px; }
+.fase h3 { color: var(--principal); font-size: 17px; margin: 18px 0 10px; }
+.fase-numero { text-transform: uppercase; font-size: 12px; letter-spacing: 1px; color: var(--acento); font-weight: 700; margin-bottom: 4px; }
+.caja-gris { background: #f5f6f8; border-radius: var(--radio); padding: 16px 18px; }
+.caja-gris h3 { margin: 0 0 6px !important; font-size: 16px; }
+.caja-gris p { color: var(--texto-suave) !important; margin: 0 !important; font-size: 15px; }
+code { background: #eef1f5; padding: 1px 6px; border-radius: 4px; font-size: 0.92em; }
+.metodo { display: inline-block; min-width: 64px; text-align: center; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 700; color: white; }
+.metodo.get { background: #2563eb; }
+.metodo.post { background: #15803d; }
+.metodo.put { background: #b45309; }
+.metodo.delete { background: #b42318; }
+
 /* ---------- Pie de página ---------- */
 .pie { border-top: 1px solid var(--borde); margin-top: 40px; padding: 24px 0; color: var(--texto-suave); font-size: 14px; }
 
