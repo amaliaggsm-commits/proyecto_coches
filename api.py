@@ -7,8 +7,9 @@ API:       http://127.0.0.1:8000/docs
 """
 
 import json
+import sqlite3
 import urllib.request
-from datetime import date
+from datetime import date, datetime
 from enum import Enum
 
 import joblib
@@ -16,6 +17,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
 # =============================================================================
 # 1. CREAR LA APLICACIÓN
@@ -33,6 +35,7 @@ app = FastAPI(
         {"name": "Consultas", "description": "Búsqueda de coches y precios medios."},
         {"name": "Predicción", "description": "Precio estimado por el modelo de IA."},
         {"name": "Monedas", "description": "Tipos de cambio de una API externa (Frankfurter, Banco Central Europeo)."},
+        {"name": "Tasaciones guardadas", "description": "Crear, ver, modificar y borrar tasaciones (CRUD con SQLite)."},
     ],
 )
 
@@ -112,6 +115,11 @@ def pagina_tasador():
 @app.get("/mercado", include_in_schema=False)
 def pagina_mercado():
     return FileResponse("web/mercado.html")
+
+
+@app.get("/mis-tasaciones", include_in_schema=False)
+def pagina_mis_tasaciones():
+    return FileResponse("web/mis-tasaciones.html")
 
 
 # =============================================================================
@@ -225,6 +233,28 @@ def precio_por_anio(marca: Marca):
 # =============================================================================
 # 7. API: PREDICCIÓN CON EL MODELO DE IA
 # =============================================================================
+def calcular_precio(marca, modelo_coche, anio, transmision, combustible, km, motor, consumo_kml, impuesto):
+    """Usa el modelo para estimar el precio en libras. La usan /api/predecir y las tasaciones."""
+    modelos_validos = coches[coches["brand"] == marca]["model"].unique()
+    if modelo_coche not in modelos_validos:
+        raise HTTPException(404, f"{modelo_coche} no es un modelo de {NOMBRES_MARCAS[marca]}")
+
+    # El modelo se entrenó con las columnas originales del dataset (en inglés,
+    # millas y mpg), así que convertimos los datos antes de predecir.
+    datos = pd.DataFrame([{
+        "model": modelo_coche,
+        "year": anio,
+        "transmission": transmision,
+        "mileage": km / MILLA_A_KM,
+        "fuelType": combustible,
+        "tax": impuesto,
+        "mpg": kml_a_mpg(consumo_kml),
+        "engineSize": motor,
+        "brand": marca,
+    }])
+    return float(modelo.predict(datos)[0])
+
+
 @app.get("/api/predecir", tags=["Predicción"], summary="Estimar el precio de un coche")
 def predecir(
     marca: Marca,
@@ -237,24 +267,8 @@ def predecir(
     consumo_kml: float = Query(ge=4, le=53, description="Consumo en km por litro"),
     impuesto: int = Query(ge=0, le=600, description="Impuesto anual en libras"),
 ):
-    modelos_validos = coches[coches["brand"] == marca.value]["model"].unique()
-    if modelo_coche not in modelos_validos:
-        raise HTTPException(404, f"{modelo_coche} no es un modelo de {NOMBRES_MARCAS[marca.value]}")
-
-    # El modelo se entrenó con las columnas originales del dataset (en inglés,
-    # millas y mpg), así que convertimos los datos antes de predecir.
-    datos = pd.DataFrame([{
-        "model": modelo_coche,
-        "year": anio,
-        "transmission": transmision.value,
-        "mileage": km / MILLA_A_KM,
-        "fuelType": combustible.value,
-        "tax": impuesto,
-        "mpg": kml_a_mpg(consumo_kml),
-        "engineSize": motor,
-        "brand": marca.value,
-    }])
-    precio = float(modelo.predict(datos)[0])
+    precio = calcular_precio(marca.value, modelo_coche, anio, transmision.value,
+                             combustible.value, km, motor, consumo_kml, impuesto)
 
     # Para dar contexto: precio medio real de ese modelo y año en los anuncios
     parecidos = coches[(coches["brand"] == marca.value) & (coches["model"] == modelo_coche)
@@ -341,6 +355,122 @@ def convertir(
 
 
 # =============================================================================
-# 9. PRÓXIMO PASO
-# Paso 3: POST, PUT y DELETE guardando tasaciones en SQLite.
+# 9. API: TASACIONES GUARDADAS (CRUD con SQLite)
+# Las tasaciones se guardan en el archivo tasaciones.db, que se crea solo.
+#   POST   /api/tasaciones       -> crear una tasación
+#   GET    /api/tasaciones       -> ver todas
+#   GET    /api/tasaciones/{id}  -> ver una
+#   PUT    /api/tasaciones/{id}  -> modificarla (se recalcula el precio)
+#   DELETE /api/tasaciones/{id}  -> borrarla
 # =============================================================================
+BASE_DATOS = "tasaciones.db"
+
+
+def conectar():
+    conexion = sqlite3.connect(BASE_DATOS)
+    conexion.row_factory = sqlite3.Row      # para leer las filas como diccionarios
+    return conexion
+
+
+# Al arrancar la API creamos la tabla si todavía no existe
+with conectar() as conexion:
+    conexion.execute("""
+        CREATE TABLE IF NOT EXISTS tasaciones (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT NOT NULL,
+            marca TEXT NOT NULL,
+            modelo_coche TEXT NOT NULL,
+            anio INTEGER NOT NULL,
+            transmision TEXT NOT NULL,
+            combustible TEXT NOT NULL,
+            km INTEGER NOT NULL,
+            motor REAL NOT NULL,
+            consumo_kml REAL NOT NULL,
+            impuesto INTEGER NOT NULL,
+            notas TEXT,
+            precio_gbp INTEGER NOT NULL,
+            fecha TEXT NOT NULL
+        )
+    """)
+
+
+# Datos que hay que enviar para crear o modificar una tasación (cuerpo JSON)
+class Tasacion(BaseModel):
+    nombre: str = Field(min_length=1, max_length=60, examples=["Coche de mi padre"])
+    marca: Marca
+    modelo_coche: str = Field(examples=["A3"])
+    anio: int = Field(ge=2000, le=2020, examples=[2017])
+    transmision: Transmision
+    combustible: Combustible
+    km: int = Field(ge=0, le=500000, examples=[48000])
+    motor: float = Field(gt=0, le=6.6, examples=[1.6])
+    consumo_kml: float = Field(ge=4, le=53, examples=[20.0])
+    impuesto: int = Field(ge=0, le=600, examples=[145])
+    notas: str | None = Field(None, max_length=300, examples=["Revisión pasada en 2024"])
+
+
+def precio_de(t: Tasacion):
+    return round(calcular_precio(t.marca.value, t.modelo_coche, t.anio, t.transmision.value,
+                                 t.combustible.value, t.km, t.motor, t.consumo_kml, t.impuesto))
+
+
+def buscar_tasacion(conexion, id_tasacion):
+    fila = conexion.execute("SELECT * FROM tasaciones WHERE id = ?", (id_tasacion,)).fetchone()
+    if fila is None:
+        raise HTTPException(404, f"No existe la tasación {id_tasacion}")
+    return dict(fila)
+
+
+@app.post("/api/tasaciones", tags=["Tasaciones guardadas"], status_code=201,
+          summary="Guardar una tasación nueva")
+def crear_tasacion(t: Tasacion):
+    precio = precio_de(t)
+    with conectar() as conexion:
+        cursor = conexion.execute(
+            """INSERT INTO tasaciones (nombre, marca, modelo_coche, anio, transmision, combustible,
+                                       km, motor, consumo_kml, impuesto, notas, precio_gbp, fecha)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (t.nombre, t.marca.value, t.modelo_coche, t.anio, t.transmision.value, t.combustible.value,
+             t.km, t.motor, t.consumo_kml, t.impuesto, t.notas, precio,
+             datetime.now().strftime("%Y-%m-%d %H:%M")),
+        )
+        return buscar_tasacion(conexion, cursor.lastrowid)
+
+
+@app.get("/api/tasaciones", tags=["Tasaciones guardadas"], summary="Ver todas las tasaciones")
+def listar_tasaciones():
+    with conectar() as conexion:
+        filas = conexion.execute("SELECT * FROM tasaciones ORDER BY id DESC").fetchall()
+    return [dict(fila) for fila in filas]
+
+
+@app.get("/api/tasaciones/{id_tasacion}", tags=["Tasaciones guardadas"], summary="Ver una tasación")
+def ver_tasacion(id_tasacion: int):
+    with conectar() as conexion:
+        return buscar_tasacion(conexion, id_tasacion)
+
+
+@app.put("/api/tasaciones/{id_tasacion}", tags=["Tasaciones guardadas"],
+         summary="Modificar una tasación (recalcula el precio)")
+def modificar_tasacion(id_tasacion: int, t: Tasacion):
+    with conectar() as conexion:
+        buscar_tasacion(conexion, id_tasacion)          # da error 404 si no existe
+        precio = precio_de(t)
+        conexion.execute(
+            """UPDATE tasaciones SET nombre = ?, marca = ?, modelo_coche = ?, anio = ?, transmision = ?,
+                   combustible = ?, km = ?, motor = ?, consumo_kml = ?, impuesto = ?, notas = ?,
+                   precio_gbp = ?, fecha = ?
+               WHERE id = ?""",
+            (t.nombre, t.marca.value, t.modelo_coche, t.anio, t.transmision.value, t.combustible.value,
+             t.km, t.motor, t.consumo_kml, t.impuesto, t.notas, precio,
+             datetime.now().strftime("%Y-%m-%d %H:%M"), id_tasacion),
+        )
+        return buscar_tasacion(conexion, id_tasacion)
+
+
+@app.delete("/api/tasaciones/{id_tasacion}", tags=["Tasaciones guardadas"], summary="Borrar una tasación")
+def borrar_tasacion(id_tasacion: int):
+    with conectar() as conexion:
+        buscar_tasacion(conexion, id_tasacion)
+        conexion.execute("DELETE FROM tasaciones WHERE id = ?", (id_tasacion,))
+    return {"mensaje": f"Tasación {id_tasacion} borrada"}

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tasador de coches | Mis tasaciones</title>
+  <link rel="stylesheet" href="/web/estilos.css">
+</head>
+<body>
+
+  <header class="cabecera">
+    <div class="contenedor">
+      <a href="/" class="logo">Tasa<span>Coche</span></a>
+      <nav class="menu">
+        <a href="/">Inicio</a>
+        <a href="/tasar">Tasar mi coche</a>
+        <a href="/mercado">Mercado</a>
+        <a href="/mis-tasaciones" class="activo">Mis tasaciones</a>
+        <a href="/docs">API</a>
+        <select id="moneda" class="selector-moneda" title="Moneda"></select>
+      </nav>
+    </div>
+  </header>
+
+  <main class="contenedor">
+    <div class="titulo-pagina">
+      <h1>Mis tasaciones</h1>
+      <p>Las tasaciones que has guardado. Puedes modificarlas o borrarlas; al modificarlas se vuelve a calcular el precio.</p>
+    </div>
+
+    <!-- Formulario de edición: solo se ve al pulsar "Modificar" -->
+    <section class="tarjeta" id="panel-editar" style="margin-top:24px" hidden>
+      <h2 id="titulo-editar">Modificar tasación</h2>
+      <div class="rejilla rejilla-4">
+        <div class="campo">
+          <label for="editar-nombre">Nombre</label>
+          <input type="text" id="editar-nombre" maxlength="60">
+        </div>
+        <div class="campo">
+          <label for="editar-anio">Año</label>
+          <input type="number" id="editar-anio" min="2000" max="2020">
+        </div>
+        <div class="campo">
+          <label for="editar-km">Kilómetros</label>
+          <input type="number" id="editar-km" min="0" max="500000" step="1000">
+        </div>
+        <div class="campo">
+          <label for="editar-notas">Notas</label>
+          <input type="text" id="editar-notas" maxlength="300">
+        </div>
+      </div>
+      <button class="boton" onclick="guardarCambios()">Guardar cambios</button>
+      <button class="boton boton-secundario" onclick="cerrarEdicion()">Cancelar</button>
+      <div class="mensaje-error" id="error-editar"></div>
+    </section>
+
+    <section class="tarjeta" style="margin-top:20px">
+      <p class="nota" id="texto-total"></p>
+      <div class="tabla-contenedor">
+        <table>
+          <thead>
+            <tr>
+              <th>Nombre</th><th>Coche</th><th class="numero">Año</th><th class="numero">Kilómetros</th>
+              <th class="numero">Precio</th><th>Última modificación</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="tabla"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">Proyecto Big Data I · Las tasaciones se guardan en una base de datos SQLite (tasaciones.db)</div>
+  </footer>
+
+  <script src="/web/comun.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let tasaciones = [];          // lista que nos da la API
+    let tasacionEditando = null;  // la que estamos modificando
+
+    // ---------- Leer todas las tasaciones (GET) y pintar la tabla ----------
+    async function cargarTasaciones() {
+      tasaciones = await pedirApi("/api/tasaciones");
+      $("texto-total").textContent = `${tasaciones.length} tasaciones guardadas.`;
+
+      if (tasaciones.length === 0) {
+        $("tabla").innerHTML = `<tr><td colspan="7" class="vacio">
+          Todavía no has guardado ninguna tasación. <a href="/tasar">Tasa tu coche</a> y pulsa "Guardar".</td></tr>`;
+        return;
+      }
+
+      $("tabla").innerHTML = "";
+      for (const t of tasaciones) {
+        $("tabla").innerHTML += `
+          <tr>
+            <td><strong>${t.nombre}</strong><br><span class="nota">${t.notas || ""}</span></td>
+            <td>${NOMBRES_MARCAS[t.marca]} ${t.modelo_coche}</td>
+            <td class="numero">${t.anio}</td>
+            <td class="numero">${formatoNumero(t.km)}</td>
+            <td class="numero"><strong>${formatoPrecio(t.precio_gbp)}</strong></td>
+            <td>${t.fecha}</td>
+            <td>
+              <div class="acciones">
+                <button class="boton boton-pequeno boton-secundario" onclick="abrirEdicion(${t.id})">Modificar</button>
+                <button class="boton boton-pequeno boton-borrar" onclick="borrarTasacion(${t.id})">Borrar</button>
+              </div>
+            </td>
+          </tr>`;
+      }
+    }
+
+    // ---------- Modificar (PUT) ----------
+    function abrirEdicion(id) {
+      tasacionEditando = tasaciones.find(t => t.id === id);
+      $("titulo-editar").textContent = `Modificar: ${tasacionEditando.nombre}`;
+      $("editar-nombre").value = tasacionEditando.nombre;
+      $("editar-anio").value = tasacionEditando.anio;
+      $("editar-km").value = tasacionEditando.km;
+      $("editar-notas").value = tasacionEditando.notas || "";
+      $("error-editar").textContent = "";
+      $("panel-editar").hidden = false;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cerrarEdicion() {
+      $("panel-editar").hidden = true;
+      tasacionEditando = null;
+    }
+
+    async function guardarCambios() {
+      // Mandamos la tasación completa con los campos cambiados
+      const datos = {
+        ...tasacionEditando,
+        nombre: $("editar-nombre").value.trim(),
+        anio: Number($("editar-anio").value),
+        km: Number($("editar-km").value),
+        notas: $("editar-notas").value.trim() || null,
+      };
+      try {
+        await enviarApi(`/api/tasaciones/${tasacionEditando.id}`, "PUT", datos);
+        cerrarEdicion();
+        cargarTasaciones();
+      } catch (error) {
+        $("error-editar").textContent = error.message;
+      }
+    }
+
+    // ---------- Borrar (DELETE) ----------
+    async function borrarTasacion(id) {
+      const t = tasaciones.find(t => t.id === id);
+      if (!confirm(`¿Seguro que quieres borrar "${t.nombre}"?`)) return;
+      await enviarApi(`/api/tasaciones/${id}`, "DELETE");
+      cargarTasaciones();
+    }
+
+    // ---------- Al abrir la página ----------
+    async function iniciar() {
+      await prepararMoneda();
+      cargarTasaciones();
+    }
+    iniciar();
+  </script>
+</body>
+</html>

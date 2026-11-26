@@ -15,6 +15,7 @@
         <a href="/">Inicio</a>
         <a href="/tasar" class="activo">Tasar mi coche</a>
         <a href="/mercado">Mercado</a>
+        <a href="/mis-tasaciones">Mis tasaciones</a>
         <a href="/docs">API</a>
         <select id="moneda" class="selector-moneda" title="Moneda"></select>
       </nav>
@@ -201,7 +202,45 @@
           <li><span>Consumo</span><span>${$("consumo").value} km/L</span></li>
           <li><span>Mismo modelo y año</span><span>${comparacion}</span></li>
         </ul>
-        <p class="nota" style="margin-top:14px">Estimación del modelo Random Forest entrenado con anuncios reales.</p>`;
+        <p class="nota" style="margin-top:14px">Estimación del modelo Random Forest entrenado con anuncios reales.</p>
+
+        <div class="bloque-guardar">
+          <h3>Guardar esta tasación</h3>
+          <div class="campo">
+            <label for="nombre">Nombre</label>
+            <input type="text" id="nombre" maxlength="60" placeholder="Por ejemplo: coche de mi padre">
+          </div>
+          <div class="campo">
+            <label for="notas">Notas (opcional)</label>
+            <input type="text" id="notas" maxlength="300" placeholder="Por ejemplo: ITV pasada, un solo dueño">
+          </div>
+          <button class="boton boton-ancho" onclick="guardarTasacion()">Guardar en Mis tasaciones</button>
+          <div id="mensaje-guardar"></div>
+        </div>`;
+    }
+
+    // ---------- 6. Guardar la tasación en la base de datos (POST) ----------
+    async function guardarTasacion() {
+      const tasacion = {
+        nombre: $("nombre").value.trim() || `${$("marca").selectedOptions[0].textContent} ${$("modelo").value}`,
+        notas: $("notas").value.trim() || null,
+        marca: $("marca").value,
+        modelo_coche: $("modelo").value,
+        anio: Number($("anio").value),
+        transmision: $("transmision").value,
+        combustible: $("combustible").value,
+        km: Number($("km").value),
+        motor: Number($("motor").value),
+        consumo_kml: Number($("consumo").value),
+        impuesto: Number($("impuesto").value),
+      };
+      try {
+        await enviarApi("/api/tasaciones", "POST", tasacion);
+        $("mensaje-guardar").innerHTML =
+          `<p class="mensaje-ok">Tasación guardada. <a href="/mis-tasaciones">Ver mis tasaciones</a></p>`;
+      } catch (error) {
+        $("mensaje-guardar").innerHTML = `<p class="mensaje-error">${error.message}</p>`;
+      }
     }
 
     // Si la moneda no es la libra, explicamos el cambio aplicado

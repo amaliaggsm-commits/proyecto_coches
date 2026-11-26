@@ -153,6 +153,18 @@ tr:hover td { background: #fafbfc; }
 .marca-enlace:hover { border-color: var(--acento); text-decoration: none; }
 .marca-enlace span { color: var(--texto-suave); font-weight: 400; font-size: 14px; }
 
+/* ---------- Guardar y gestionar tasaciones ---------- */
+.bloque-guardar { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--borde); }
+.bloque-guardar h3 { margin: 0 0 12px; font-size: 16px; }
+.mensaje-ok { color: #1e6b3a; font-size: 14px; margin-top: 10px; }
+.boton-pequeno { padding: 6px 12px; font-size: 14px; }
+.boton-borrar { background: white; color: var(--error); border: 1px solid #f0c4bf; }
+.boton-borrar:hover { background: #fdf1f0; }
+.boton-secundario { background: white; color: var(--principal); border: 1px solid var(--borde); }
+.boton-secundario:hover { background: #f0f2f5; }
+.acciones { display: flex; gap: 8px; justify-content: flex-end; }
+.vacio { text-align: center; color: var(--texto-suave); padding: 36px 10px; }
+
 /* ---------- Pie de página ---------- */
 .pie { border-top: 1px solid var(--borde); margin-top: 40px; padding: 24px 0; color: var(--texto-suave); font-size: 14px; }
 
