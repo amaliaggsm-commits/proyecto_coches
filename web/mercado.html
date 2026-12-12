@@ -85,7 +85,6 @@
   <script>
     const $ = (id) => document.getElementById(id);
 
-    // ---------- Gráfico de barras hecho con divs ----------
     async function dibujarGrafico() {
       const marca = $("marca").value;
       const datos = await pedirApi(`/api/precio-por-anio/${marca}`);
@@ -104,7 +103,7 @@
       }
     }
 
-    // ---------- Tabla de anuncios con los filtros ----------
+  
     async function cargarTabla() {
       const parametros = new URLSearchParams({ limite: 25 });
       if ($("modelo").value) parametros.append("modelo_coche", $("modelo").value);
@@ -136,7 +135,7 @@
       }
     }
 
-    // ---------- Cuando cambia la marca: nuevos modelos, gráfico y tabla ----------
+    
     async function cambiarMarca() {
       const datos = await pedirApi(`/api/modelos/${$("marca").value}`);
       rellenarSelect($("modelo"), datos.modelos.map(m => ({ valor: m, texto: m })), "Todos");
@@ -144,12 +143,12 @@
       cargarTabla();
     }
 
-    // ---------- Al abrir la página ----------
+   
     async function iniciar() {
       await prepararMoneda();
       $("simbolo-moneda").textContent = monedaActual.simbolo;
       await cargarMarcas($("marca"));
-      // Si venimos de la portada con ?marca=bmw, elegimos esa marca
+      
       const marcaUrl = new URLSearchParams(location.search).get("marca");
       if (marcaUrl) $("marca").value = marcaUrl;
       cambiarMarca();

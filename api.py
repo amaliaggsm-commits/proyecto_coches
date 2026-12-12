@@ -1,10 +1,3 @@
-"""
-Tasador de coches de segunda mano.
-
-Arrancar:  uv run uvicorn api:app --reload
-Web:       http://127.0.0.1:8000
-API:       http://127.0.0.1:8000/docs
-"""
 
 import json
 import sqlite3
@@ -21,9 +14,6 @@ from pydantic import BaseModel, Field
 from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.model_selection import train_test_split
 
-# =============================================================================
-# 1. CREAR LA APLICACIÓN
-# =============================================================================
 app = FastAPI(
     title="Tasador de coches - API",
     description=(
@@ -41,17 +31,15 @@ app = FastAPI(
     ],
 )
 
-# La carpeta "web" tiene los HTML, el CSS y el JavaScript de la página
+
 app.mount("/web", StaticFiles(directory="web"), name="web")
 
 
-# =============================================================================
-# 2. DATOS Y MODELO
-# =============================================================================
+
 coches = pd.read_csv("data/coches.csv")
 modelo = joblib.load("modelo.pkl")
 
-# Nombres bonitos de las marcas (en el dataset vienen abreviadas)
+
 NOMBRES_MARCAS = {
     "audi": "Audi", "bmw": "BMW", "ford": "Ford", "hyundi": "Hyundai",
     "merc": "Mercedes-Benz", "skoda": "Skoda", "toyota": "Toyota",
@@ -59,7 +47,7 @@ NOMBRES_MARCAS = {
 }
 
 
-# Opciones fijas: en /docs salen como desplegables
+
 class Marca(str, Enum):
     audi = "audi"
     bmw = "bmw"
@@ -84,13 +72,9 @@ class Combustible(str, Enum):
     hibrido = "Hybrid"
 
 
-# =============================================================================
-# 3. CONVERSIONES DE UNIDADES
-# El dataset es británico: consumo en mpg y distancia en millas.
-# Para el usuario usamos km/L y kilómetros.
-# =============================================================================
-MPG_A_KML = 0.354      # 1 milla por galón británico = 0,354 km por litro
-MILLA_A_KM = 1.609     # 1 milla = 1,609 km
+
+MPG_A_KML = 0.354      
+MILLA_A_KM = 1.609   
 
 
 def mpg_a_kml(mpg):
@@ -101,9 +85,7 @@ def kml_a_mpg(kml):
     return kml / MPG_A_KML
 
 
-# =============================================================================
-# 4. PÁGINAS WEB (no salen en /docs)
-# =============================================================================
+
 @app.get("/", include_in_schema=False)
 def pagina_inicio():
     return FileResponse("web/inicio.html")
@@ -129,9 +111,7 @@ def pagina_proyecto():
     return FileResponse("web/proyecto.html")
 
 
-# =============================================================================
-# 5. API: INFORMACIÓN
-# =============================================================================
+
 @app.get("/api/resumen", tags=["Información"], summary="Resumen de los datos")
 def resumen():
     return {
@@ -145,7 +125,6 @@ def resumen():
     }
 
 
-# Descripción de cada columna del dataset (fase de comprensión de los datos)
 DESCRIPCIONES = {
     "model": "Modelo del coche",
     "year": "Año de matriculación",
@@ -216,9 +195,6 @@ def ficha_modelo(marca: Marca, modelo_coche: str):
     }
 
 
-# =============================================================================
-# 6. API: CONSULTAS
-# =============================================================================
 @app.get("/api/coches/{marca}", tags=["Consultas"], summary="Buscar coches de una marca")
 def buscar_coches(
     marca: Marca,
@@ -274,17 +250,14 @@ def precio_por_anio(marca: Marca):
     ]
 
 
-# =============================================================================
-# 7. API: PREDICCIÓN CON EL MODELO DE IA
-# =============================================================================
+
 def calcular_precio(marca, modelo_coche, anio, transmision, combustible, km, motor, consumo_kml, impuesto):
     """Usa el modelo para estimar el precio en libras. La usan /api/predecir y las tasaciones."""
     modelos_validos = coches[coches["brand"] == marca]["model"].unique()
     if modelo_coche not in modelos_validos:
         raise HTTPException(404, f"{modelo_coche} no es un modelo de {NOMBRES_MARCAS[marca]}")
 
-    # El modelo se entrenó con las columnas originales del dataset (en inglés,
-    # millas y mpg), así que convertimos los datos antes de predecir.
+    
     datos = pd.DataFrame([{
         "model": modelo_coche,
         "year": anio,
@@ -314,7 +287,7 @@ def predecir(
     precio = calcular_precio(marca.value, modelo_coche, anio, transmision.value,
                              combustible.value, km, motor, consumo_kml, impuesto)
 
-    # Para dar contexto: precio medio real de ese modelo y año en los anuncios
+    
     parecidos = coches[(coches["brand"] == marca.value) & (coches["model"] == modelo_coche)
                        & (coches["year"] == anio)]
 
@@ -345,15 +318,10 @@ def evaluacion():
     return cache_evaluacion["resultado"]
 
 
-cache_evaluacion = {}     # se calcula una vez y se guarda
+cache_evaluacion = {}     
 
 
-# =============================================================================
-# 8. API: MONEDAS (consumo de una API externa)
-# Los precios del dataset están en libras. Para convertirlos pedimos los tipos
-# de cambio a Frankfurter, una API gratuita que publica los datos del Banco
-# Central Europeo. No necesita registro ni clave.
-# =============================================================================
+
 URL_TIPOS_CAMBIO = "https://api.frankfurter.dev/v1/latest?from=GBP&to=EUR,USD,CHF"
 
 MONEDAS = {
@@ -363,10 +331,10 @@ MONEDAS = {
     "CHF": {"nombre": "Franco suizo", "simbolo": "CHF"},
 }
 
-# Tipos de cambio de reserva, por si no hay internet (así la web nunca falla)
+
 TIPOS_RESERVA = {"GBP": 1.0, "EUR": 1.19, "USD": 1.31, "CHF": 1.10}
 
-# Guardamos los tipos del día para no llamar a la API externa en cada petición
+
 cache_tipos = {"fecha": None, "tipos": None, "fuente": None}
 
 
@@ -382,7 +350,7 @@ def obtener_tipos_cambio():
         tipos = {"GBP": 1.0, **datos["rates"]}
         cache_tipos.update(fecha=hoy, tipos=tipos, fuente=f"Banco Central Europeo, {datos['date']}")
     except Exception:
-        # Sin conexión: usamos los valores de reserva y lo indicamos
+     
         cache_tipos.update(fecha=hoy, tipos=TIPOS_RESERVA, fuente="valores aproximados, sin conexión")
 
     return cache_tipos
@@ -421,25 +389,16 @@ def convertir(
     }
 
 
-# =============================================================================
-# 9. API: TASACIONES GUARDADAS (CRUD con SQLite)
-# Las tasaciones se guardan en el archivo tasaciones.db, que se crea solo.
-#   POST   /api/tasaciones       -> crear una tasación
-#   GET    /api/tasaciones       -> ver todas
-#   GET    /api/tasaciones/{id}  -> ver una
-#   PUT    /api/tasaciones/{id}  -> modificarla (se recalcula el precio)
-#   DELETE /api/tasaciones/{id}  -> borrarla
-# =============================================================================
+
 BASE_DATOS = "tasaciones.db"
 
 
 def conectar():
     conexion = sqlite3.connect(BASE_DATOS)
-    conexion.row_factory = sqlite3.Row      # para leer las filas como diccionarios
+    conexion.row_factory = sqlite3.Row      
     return conexion
 
 
-# Al arrancar la API creamos la tabla si todavía no existe
 with conectar() as conexion:
     conexion.execute("""
         CREATE TABLE IF NOT EXISTS tasaciones (
@@ -461,7 +420,7 @@ with conectar() as conexion:
     """)
 
 
-# Datos que hay que enviar para crear o modificar una tasación (cuerpo JSON)
+
 class Tasacion(BaseModel):
     nombre: str = Field(min_length=1, max_length=60, examples=["Coche de mi padre"])
     marca: Marca
@@ -521,7 +480,7 @@ def ver_tasacion(id_tasacion: int):
          summary="Modificar una tasación (recalcula el precio)")
 def modificar_tasacion(id_tasacion: int, t: Tasacion):
     with conectar() as conexion:
-        buscar_tasacion(conexion, id_tasacion)          # da error 404 si no existe
+        buscar_tasacion(conexion, id_tasacion)          
         precio = precio_de(t)
         conexion.execute(
             """UPDATE tasaciones SET nombre = ?, marca = ?, modelo_coche = ?, anio = ?, transmision = ?,

@@ -46,7 +46,7 @@
           </div>
         </div>
 
-        <!-- Este aviso aparece al elegir el modelo -->
+       
         <div class="aviso" id="aviso-ficha" hidden></div>
 
         <div class="fila-campos">
@@ -96,7 +96,7 @@
         <div class="mensaje-error" id="error"></div>
       </form>
 
-      <!-- ============ RESULTADO ============ -->
+     
       <div class="tarjeta" id="resultado">
         <div class="resultado-vacio">
           Aquí aparecerá el precio estimado de tu coche cuando pulses <strong>Calcular precio</strong>.
@@ -115,7 +115,7 @@
     // Atajo para no escribir document.getElementById cada vez
     const $ = (id) => document.getElementById(id);
 
-    // ---------- 1. Al abrir la página: rellenar los desplegables ----------
+    
     async function iniciar() {
       await prepararMoneda();
       await cargarMarcas($("marca"), "Elige una marca");
@@ -123,7 +123,7 @@
       rellenarSelect($("combustible"), Object.entries(COMBUSTIBLES).map(([valor, texto]) => ({ valor, texto })));
     }
 
-    // ---------- 2. Al cambiar la marca: cargar sus modelos ----------
+   
     $("marca").addEventListener("change", async () => {
       const marca = $("marca").value;
       $("modelo").disabled = !marca;
@@ -132,7 +132,7 @@
       rellenarSelect($("modelo"), datos.modelos.map(m => ({ valor: m, texto: m })), "Elige un modelo");
     });
 
-    // ---------- 3. Al elegir el modelo: rellenar con sus valores típicos ----------
+    
     $("modelo").addEventListener("change", async () => {
       const modelo = $("modelo").value;
       if (!modelo) return;
@@ -152,14 +152,14 @@
         `Cámbialos si tu coche es distinto.`;
     });
 
-    // ---------- 4. Al pulsar "Calcular precio": pedir la predicción ----------
+    
     $("formulario").addEventListener("submit", async (evento) => {
-      evento.preventDefault();          // evita que la página se recargue
+      evento.preventDefault();          
       $("error").textContent = "";
       $("boton-calcular").disabled = true;
       $("boton-calcular").textContent = "Calculando...";
 
-      // Juntamos los datos del formulario en la dirección de la API
+      
       const parametros = new URLSearchParams({
         marca: $("marca").value,
         modelo_coche: $("modelo").value,
@@ -182,7 +182,7 @@
       $("boton-calcular").textContent = "Calcular precio";
     });
 
-    // ---------- 5. Pintar el resultado en la tarjeta de la derecha ----------
+    
     function mostrarResultado(r) {
       const marca = $("marca").selectedOptions[0].textContent;
       let comparacion = "No hay anuncios de este modelo y año para comparar.";
@@ -220,7 +220,7 @@
         </div>`;
     }
 
-    // ---------- 6. Guardar la tasación en la base de datos (POST) ----------
+    
     async function guardarTasacion() {
       const tasacion = {
         nombre: $("nombre").value.trim() || `${$("marca").selectedOptions[0].textContent} ${$("modelo").value}`,
@@ -244,7 +244,7 @@
       }
     }
 
-    // Si la moneda no es la libra, explicamos el cambio aplicado
+    
     function textoCambio(libras) {
       if (monedaActual.codigo === "GBP") return "";
       return `<p class="nota">Precio original: ${formatoNumero(libras)} £.

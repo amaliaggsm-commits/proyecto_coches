@@ -36,7 +36,7 @@
 
   <main class="contenedor">
 
-    <!-- Cifras: se rellenan con /api/resumen -->
+    
     <section class="rejilla rejilla-4 subir">
       <div class="tarjeta"><div class="cifra" id="total-coches">-</div><div class="cifra-texto">anuncios analizados</div></div>
       <div class="tarjeta"><div class="cifra" id="total-marcas">-</div><div class="cifra-texto">marcas</div></div>
@@ -44,7 +44,7 @@
       <div class="tarjeta"><div class="cifra" id="precio-medio">-</div><div class="cifra-texto">precio medio</div></div>
     </section>
 
-    <!-- Cómo funciona -->
+   
     <section class="seccion">
       <h2>Cómo funciona</h2>
       <div class="rejilla rejilla-3">
@@ -66,7 +66,7 @@
       </div>
     </section>
 
-    <!-- Marcas: se rellenan con /api/marcas -->
+    
     <section class="seccion">
       <h2>Marcas disponibles</h2>
       <div class="rejilla rejilla-3" id="lista-marcas"></div>
@@ -82,7 +82,7 @@
 
   <script src="/web/comun.js"></script>
   <script>
-    // Al abrir la página pedimos los datos a la API y los colocamos
+    
     async function cargarPortada() {
       await prepararMoneda();
       const resumen = await pedirApi("/api/resumen");

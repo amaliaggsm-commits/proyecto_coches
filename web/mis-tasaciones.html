@@ -81,7 +81,7 @@
     let tasaciones = [];          // lista que nos da la API
     let tasacionEditando = null;  // la que estamos modificando
 
-    // ---------- Leer todas las tasaciones (GET) y pintar la tabla ----------
+    
     async function cargarTasaciones() {
       tasaciones = await pedirApi("/api/tasaciones");
       $("texto-total").textContent = `${tasaciones.length} tasaciones guardadas.`;
@@ -112,7 +112,7 @@
       }
     }
 
-    // ---------- Modificar (PUT) ----------
+   
     function abrirEdicion(id) {
       tasacionEditando = tasaciones.find(t => t.id === id);
       $("titulo-editar").textContent = `Modificar: ${tasacionEditando.nombre}`;
@@ -131,7 +131,7 @@
     }
 
     async function guardarCambios() {
-      // Mandamos la tasación completa con los campos cambiados
+      
       const datos = {
         ...tasacionEditando,
         nombre: $("editar-nombre").value.trim(),
@@ -148,7 +148,7 @@
       }
     }
 
-    // ---------- Borrar (DELETE) ----------
+    
     async function borrarTasacion(id) {
       const t = tasaciones.find(t => t.id === id);
       if (!confirm(`¿Seguro que quieres borrar "${t.nombre}"?`)) return;
@@ -156,7 +156,7 @@
       cargarTasaciones();
     }
 
-    // ---------- Al abrir la página ----------
+    
     async function iniciar() {
       await prepararMoneda();
       cargarTasaciones();
